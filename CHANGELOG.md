@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.4.0](https://github.com/AlexeyPahomov/coffer/compare/v1.3.0...v1.4.0) (2026-11-23)
+
+
+### Features
+
+* **planning:** дата плана под описанием, пояснение источника — в подсказке «i» ([92429dc](https://github.com/AlexeyPahomov/coffer/commit/92429dc0a957b4977b77d71848cb16b47713342a))
+* **planning:** доступные средства плана — раскладка по источникам ([fcb19bb](https://github.com/AlexeyPahomov/coffer/commit/fcb19bb813112ddb356f190f66828f3e4bf59b26))
+* **planning:** иконка свободного пула в выборе источника плана ([870d6f2](https://github.com/AlexeyPahomov/coffer/commit/870d6f29b03c9b9a892bef59f97d2f8d070722fe))
+* **planning:** иконки источников плана стопкой — основной и накопления ([2275c71](https://github.com/AlexeyPahomov/coffer/commit/2275c719a39dc282befb36f23eae408d69c66763))
+* **planning:** название плана в описании расхода при проведении ([1df01e4](https://github.com/AlexeyPahomov/coffer/commit/1df01e4526e2153b6ae9707e9c3ee6bf3230ee9a))
+* **planning:** плавная вкладка «Сводка» ([b92a133](https://github.com/AlexeyPahomov/coffer/commit/b92a1331ec755f29b25c08e48052325c93ac1e5a))
+* **planning:** подтверждение удаления события ([aef3565](https://github.com/AlexeyPahomov/coffer/commit/aef3565afc3e3ab444e1b52ac0a3e9e84f7143c3))
+* **planning:** прогноз по месяцам — 12 месяцев на десктопе, 6 на мобилке по умолчанию ([3034107](https://github.com/AlexeyPahomov/coffer/commit/3034107bbe62ed98aa8d836b3f4b8657fcb07e07))
+* **planning:** сводка на текущий + N месяцев, как прогноз ([a7a4917](https://github.com/AlexeyPahomov/coffer/commit/a7a4917c9e3909527f99ce00ede5ba3f8a0e3e9f))
+* **planning:** сводка планов вместо вкладки «Обзор» ([09a7258](https://github.com/AlexeyPahomov/coffer/commit/09a72585367c99c0719f9ee6c25fd7f2c0fe25c2))
+* **planning:** чекбокс «Добавить из накоплений» вместо выбора конверта ([845ec72](https://github.com/AlexeyPahomov/coffer/commit/845ec721ba109207353fa08746b5f505fc53e5c0))
+* **server:** события планов — CRUD и привязка плана к событию ([8d592aa](https://github.com/AlexeyPahomov/coffer/commit/8d592aade2c6c4e7cb09c9988af725a1d8e14f70))
+
+
+### Bug Fixes
+
+* **budget:** пересчёт входящих остатков следующих месяцев после мутации ([c98a839](https://github.com/AlexeyPahomov/coffer/commit/c98a839937b23cb70e6a4284860a680252006cc6))
+* **planning:** год у планов события и ошибки загрузки/удаления событий ([33ff08f](https://github.com/AlexeyPahomov/coffer/commit/33ff08f32a512a96e337583137b8824ea803b066))
+* **planning:** короче подписи в карточках событий сводки ([9768f77](https://github.com/AlexeyPahomov/coffer/commit/9768f772f09d10ff5c51565b1c9dbb9e70e8d681))
+* **ui:** свайп вкладок только касанием, мышью выделяется текст ([6e6370d](https://github.com/AlexeyPahomov/coffer/commit/6e6370d93592ae2482efe045bf77b3a510940444))
+
 ## 1.3.0 (2026-11-11)
 
 
