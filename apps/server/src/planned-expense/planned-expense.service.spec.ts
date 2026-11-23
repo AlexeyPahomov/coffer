@@ -180,6 +180,31 @@ describe('PlannedExpenseService — доля из накоплений', () => {
     });
   });
 
+  it('без описания в запросе подставляет название плана в описание расхода', async () => {
+    prisma.plannedExpense.findFirst.mockResolvedValue({
+      id: 'plan-1',
+      status: 'RESERVED',
+      reserved_amount: '100000',
+      category_id: 'trip',
+      savings_category_id: null,
+      savings_amount: '0',
+      budget_month_id: 'bm-1',
+      title: 'Отпуск',
+      description: 'билеты',
+    });
+
+    await service.finish('plan-1', 'user-1', {
+      amount: 20_000,
+      date: '2026-07-12',
+    });
+
+    expect(prisma.expense.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        description: 'Отпуск — билеты',
+      }) as unknown,
+    });
+  });
+
   const completedPlan = {
     id: 'plan-1',
     status: 'COMPLETED',

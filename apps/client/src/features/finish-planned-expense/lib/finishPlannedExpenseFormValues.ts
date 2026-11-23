@@ -26,7 +26,9 @@ export function resolveFinishPlannedExpenseFormValues(
   return {
     category_id: item.category_id ?? '',
     amount: moneyAmountToFormValue(defaultAmount),
-    description: item.description ?? '',
+    description: [item.title.trim(), item.description?.trim()]
+      .filter(Boolean)
+      .join(' — '),
     date: todayDateInputValue(),
   }
 }

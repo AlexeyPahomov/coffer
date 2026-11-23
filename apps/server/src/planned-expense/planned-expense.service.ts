@@ -430,9 +430,12 @@ export class PlannedExpenseService {
 
   private resolveFinishDescription(
     dto: FinishPlannedExpenseDto,
-    plan: { description: string | null },
+    plan: { title: string; description: string | null },
   ): string | undefined {
-    return dto.description?.trim() || plan.description?.trim() || undefined;
+    const planDescription = [plan.title?.trim(), plan.description?.trim()]
+      .filter(Boolean)
+      .join(' — ');
+    return dto.description?.trim() || planDescription || undefined;
   }
 
   async finish(id: string, userId: string, dto: FinishPlannedExpenseDto) {
