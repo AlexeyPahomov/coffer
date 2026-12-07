@@ -1,5 +1,4 @@
 import { TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
 
 import type { PlannedEvent } from '@/entities/planned-event/model/types'
 import { formatMoneyWithRub } from '@/shared/lib/format'
@@ -21,6 +20,8 @@ const BAR_AREA_HEIGHT_PX = 160
 type PlanningSummaryTimelineProps = {
   summary: PlanningSummary
   events: readonly PlannedEvent[]
+  pickedMonth: string | null
+  onPickMonth: (month: string) => void
 }
 
 function MonthBar({
@@ -96,12 +97,20 @@ function MonthBar({
 export function PlanningSummaryTimeline({
   summary,
   events,
+  pickedMonth,
+  onPickMonth,
 }: PlanningSummaryTimelineProps) {
-  const [pickedMonth, setPickedMonth] = useState<string | null>(null)
   const selected =
     summary.months.find((month) => month.month === pickedMonth) ??
     summary.peakMonth ??
+    summary.months.find((month) => month.excludedPlans.length > 0) ??
     summary.months[0]
+  const rows = selected
+    ? [
+        ...selected.plans.map((plan) => ({ plan, excluded: false })),
+        ...selected.excludedPlans.map((plan) => ({ plan, excluded: true })),
+      ]
+    : []
   const max = Math.max(...summary.months.map((month) => month.total))
   const isBigPlan = (amount: number) =>
     summary.bigPlanThreshold > 0 && amount >= summary.bigPlanThreshold
@@ -118,7 +127,7 @@ export function PlanningSummaryTimeline({
               max={max}
               isBigPlan={isBigPlan}
               selected={month.month === selected?.month}
-              onSelect={() => setPickedMonth(month.month)}
+              onSelect={() => onPickMonth(month.month)}
             />
           ))}
         </div>
@@ -143,16 +152,17 @@ export function PlanningSummaryTimeline({
               </span>
             ) : null}
           </div>
-          {selected.plans.length > 0 ? (
+          {rows.length > 0 ? (
             <ul className="divide-y divide-zinc-50">
-              {selected.plans.map((plan) => (
+              {rows.map(({ plan, excluded }) => (
                 <PlanningSummaryPlanRow
                   key={plan.id}
                   plan={plan}
                   sources={
                     summary.planSources.get(plan.id) ?? EMPTY_FUNDING_SOURCES
                   }
-                  isBig={isBigPlan(plan.amount)}
+                  isBig={!excluded && isBigPlan(plan.amount)}
+                  excluded={excluded}
                   eventTitle={
                     plan.event_id ? eventTitleById.get(plan.event_id) : undefined
                   }

@@ -33,6 +33,9 @@ import { sumEnvelopeCommitments } from '@/entities/planned-expense/lib/plannedEx
 import { useAllocationRulesQuery } from '@/entities/allocation-rule/api/useAllocationRulesQuery'
 import { usePlannedExpensesQuery } from '@/entities/planned-expense/api/usePlannedExpensesQuery'
 import { usePlannedEventsQuery } from '@/entities/planned-event/api/usePlannedEventsQuery'
+import { useUpdatePlannedEventMutation } from '@/entities/planned-event/api/useUpdatePlannedEventMutation'
+import { filterForecastPlans } from '@/entities/planned-event/lib/filterForecastPlans'
+import type { PlannedEvent } from '@/entities/planned-event/model/types'
 import { useDeletePlannedExpenseMutation } from '@/entities/planned-expense/api/useDeletePlannedExpenseMutation'
 import { usePlannedExpenseStatusMutation } from '@/entities/planned-expense/api/usePlannedExpenseStatusMutation'
 import { useUnfinishPlannedExpenseMutation } from '@/entities/planned-expense/api/useUnfinishPlannedExpenseMutation'
@@ -53,6 +56,7 @@ import {
   resolveForecastAnchorSummary,
 } from '../lib/forecastAnchor'
 import { buildSavingsTrajectory } from '../lib/buildSavingsTrajectory'
+import { hasLinkedForecastPlans } from '../lib/hasLinkedForecastPlans'
 import { resolvePlannedExpenseAvailableFunds } from '../lib/resolvePlannedExpenseAvailableFunds'
 import { PLANNING_ANCHOR_SUMMARY_ERROR_MESSAGE } from '../lib/planningPageCopy'
 import { PLANNING_TABS } from '../lib/planningTabs'
@@ -109,8 +113,33 @@ export function usePlanningPage() {
   const deletePlanMutation = useDeletePlannedExpenseMutation()
   const unfinishMutation = useUnfinishPlannedExpenseMutation()
   const eventsQuery = usePlannedEventsQuery()
+  const eventUpdate = useUpdatePlannedEventMutation()
+  const { mutate: updateEvent } = eventUpdate
 
   const allPlanned = plannedQuery.data ?? EMPTY_PLANNED_EXPENSES
+  const events = eventsQuery.data ?? EMPTY_EVENTS
+  const forecastPlans = useMemo(
+    () => filterForecastPlans(allPlanned, events),
+    [allPlanned, events],
+  )
+  const setEventForecast = useCallback(
+    (event: PlannedEvent) =>
+      updateEvent({
+        id: event.id,
+        payload: { include_in_forecast: event.include_in_forecast === false },
+      }),
+    [updateEvent],
+  )
+
+  const { refetch: refetchEvents } = eventsQuery
+  const retryEvents = useCallback(() => void refetchEvents(), [refetchEvents])
+  const eventsUnavailable = eventsQuery.data === undefined
+  const eventsLoadStatus = eventsUnavailable
+    ? eventsQuery.isError && !eventsQuery.isFetching
+      ? 'error'
+      : 'loading'
+    : undefined
+  const isPlansLoading = plannedQuery.isPending && plannedQuery.data === undefined
 
   const periodPlanned = useMemo(
     () => filterPlannedExpensesByPeriodMonth(allPlanned, periodMonth),
@@ -118,8 +147,11 @@ export function usePlanningPage() {
   )
 
   const envelopeCommitments = useMemo(
-    () => sumEnvelopeCommitments(periodPlanned),
-    [periodPlanned],
+    () =>
+      sumEnvelopeCommitments(
+        filterPlannedExpensesByPeriodMonth(forecastPlans, periodMonth),
+      ),
+    [forecastPlans, periodMonth],
   )
 
   const { core, periodBudget, isBudgetLoading, isBudgetError } =
@@ -153,6 +185,11 @@ export function usePlanningPage() {
   const isAnyBudgetLoading =
     isBudgetLoading || (isAnchorPending && !anchorLedgerSummaryQuery.isError)
   const isAnyBudgetError = isBudgetError || isAnchorError
+  const forecastEventsStatus = (throughMonth: string) =>
+    eventsLoadStatus &&
+    hasLinkedForecastPlans(allPlanned, anchorMonth, throughMonth)
+      ? eventsLoadStatus
+      : undefined
 
   const timelineMonths = useMemo(
     () => buildPlanningTimelineMonths(periodMonth),
@@ -185,12 +222,12 @@ export function usePlanningPage() {
         months: forecastMonths,
         leadInMonths,
         incomes: projectedIncomes,
-        plannedExpenses: allPlanned,
+        plannedExpenses: forecastPlans,
         rules: allocationRulesQuery.data ?? [],
         initialAvailable: anchorAvailable,
       }),
     [
-      allPlanned,
+      forecastPlans,
       allocationRulesQuery.data,
       anchorAvailable,
       forecastMonths,
@@ -255,6 +292,19 @@ export function usePlanningPage() {
   const resolveAvailableFunds = useCallback(
     (planPeriodMonth: string, excludePlanId: string | null) => {
       const horizon = Math.max(...OUTCOME_HORIZONS)
+      const months = buildForecastHorizonMonths(planPeriodMonth, horizon)
+      if (
+        eventsUnavailable &&
+        hasLinkedForecastPlans(
+          allPlanned,
+          anchorMonth,
+          months.at(-1) ?? planPeriodMonth,
+          excludePlanId,
+        )
+      ) {
+        return null
+      }
+
       return resolvePlannedExpenseAvailableFunds({
         periodMonth: planPeriodMonth,
         anchorMonth,
@@ -262,13 +312,13 @@ export function usePlanningPage() {
         incomes: buildProjectedIncomes(
           [
             ...buildForecastLeadInMonths(anchorMonth, planPeriodMonth),
-            ...buildForecastHorizonMonths(planPeriodMonth, horizon),
+            ...months,
           ],
           core.incomes,
           currentCalendarMonth,
         ),
         rules: allocationRulesQuery.data ?? [],
-        plannedExpenses: allPlanned,
+        plannedExpenses: forecastPlans,
         excludePlanId,
         savingsCategoryIds,
         initialAvailable: anchorAvailable,
@@ -276,7 +326,9 @@ export function usePlanningPage() {
       })
     },
     [
+      forecastPlans,
       allPlanned,
+      eventsUnavailable,
       allocationRulesQuery.data,
       anchorAvailable,
       anchorInReserve,
@@ -298,7 +350,7 @@ export function usePlanningPage() {
       months: horizonMonths,
       leadInMonths,
       incomes: projectedIncomes,
-      plannedExpenses: allPlanned,
+      plannedExpenses: forecastPlans,
       rules,
       initialAvailable: anchorAvailable,
     })
@@ -307,7 +359,7 @@ export function usePlanningPage() {
       leadInMonths,
       incomes: projectedIncomes,
       rules,
-      plannedExpenses: allPlanned,
+      plannedExpenses: forecastPlans,
       savingsCategoryIds,
       initialBalance: anchorInReserve,
     })
@@ -321,7 +373,7 @@ export function usePlanningPage() {
       deficit: forecastMonthPoint.deficit,
     }))
   }, [
-    allPlanned,
+    forecastPlans,
     allocationRulesQuery.data,
     anchorAvailable,
     anchorInReserve,
@@ -345,14 +397,14 @@ export function usePlanningPage() {
       buildPlanningSummary({
         outcomeMonths: outcomeChainMonths.slice(0, summaryHorizon + 1),
         plannedExpenses: allPlanned,
-        events: eventsQuery.data ?? EMPTY_EVENTS,
+        events,
         savingsCategoryIds,
         initialSavingsBalance: anchorInReserve,
       }),
     [
       allPlanned,
       anchorInReserve,
-      eventsQuery.data,
+      events,
       savingsCategoryIds,
       outcomeChainMonths,
       summaryHorizon,
@@ -368,11 +420,23 @@ export function usePlanningPage() {
     summary,
     summaryHorizon,
     setSummaryHorizon,
-    events: eventsQuery.data ?? EMPTY_EVENTS,
-    isEventsLoading: eventsQuery.isPending,
-    eventsError: eventsQuery.isError
-      ? getErrorMessage(eventsQuery.error, 'Не удалось загрузить события')
-      : null,
+    events,
+    isEventsLoading: eventsLoadStatus === 'loading',
+    retryEvents,
+    canRetryEvents: eventsQuery.isError && !eventsQuery.isFetching,
+    forecastEventsStatus,
+    setEventForecast,
+    pendingForecastEventId: eventUpdate.isPending
+      ? eventUpdate.variables.id
+      : undefined,
+    eventsError: eventUpdate.isError
+      ? getErrorMessage(
+          eventUpdate.error,
+          'Не удалось изменить участие события в прогнозе',
+        )
+      : eventsQuery.isError
+        ? getErrorMessage(eventsQuery.error, 'Не удалось загрузить события')
+        : null,
     setTabsCarouselApi,
     activeTabId,
     selectTabSlide,
@@ -411,8 +475,7 @@ export function usePlanningPage() {
     pendingUnfinishId: unfinishMutation.isPending
       ? unfinishMutation.variables
       : undefined,
-    isPlansLoading:
-      plannedQuery.isPending && plannedQuery.data === undefined,
+    isPlansLoading,
     isRulesLoading:
       allocationRulesQuery.isPending &&
       allocationRulesQuery.data === undefined,
@@ -425,6 +488,7 @@ export function usePlanningPage() {
         : undefined,
     isForecastLoading:
       isAnyBudgetLoading ||
+      isPlansLoading ||
       (allocationRulesQuery.isPending &&
         allocationRulesQuery.data === undefined),
     isLoading:

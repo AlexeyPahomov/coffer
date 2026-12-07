@@ -15,6 +15,12 @@ export function DeletePlannedEventDialog({
   event,
 }: DeletePlannedEventDialogProps) {
   const mutation = useDeletePlannedEventMutation()
+  const deletePlans = event?.include_in_forecast === false
+  const description = !event
+    ? ''
+    : deletePlans
+      ? `Событие «${event.title}» и все его планы будут удалены. Проведённые расходы и переводы сохранятся.`
+      : `«${event.title}» будет удалено. Планы останутся, но без события.`
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -27,7 +33,10 @@ export function DeletePlannedEventDialog({
     if (!event) {
       return
     }
-    mutation.mutate(event.id, { onSuccess: () => handleOpenChange(false) })
+    mutation.mutate(
+      { id: event.id, deletePlans },
+      { onSuccess: () => handleOpenChange(false) },
+    )
   }
 
   return (
@@ -35,38 +44,40 @@ export function DeletePlannedEventDialog({
       open={open}
       onOpenChange={handleOpenChange}
       title="Удалить событие?"
-      description={
-        event
-          ? `«${event.title}» будет удалено. Планы останутся, но без события.`
-          : ''
-      }
+      description={description}
+      bodyClassName="space-y-3"
     >
+      {description ? (
+        <p aria-hidden="true" className="text-sm text-muted-foreground">
+          {description}
+        </p>
+      ) : null}
       {mutation.isError ? (
         <p className="text-sm text-destructive">
           {getErrorMessage(mutation.error, 'Не удалось удалить событие')}
         </p>
       ) : null}
-      <Button
-        type="button"
-        size="lg"
-        variant="destructive"
-        className="w-full"
-        isLoading={mutation.isPending}
-        disabled={mutation.isPending}
-        onClick={confirm}
-      >
-        Удалить
-      </Button>
-      <Button
-        type="button"
-        size="lg"
-        variant="outline"
-        className="w-full"
-        disabled={mutation.isPending}
-        onClick={() => handleOpenChange(false)}
-      >
-        Отмена
-      </Button>
+      <div className="mx-auto grid w-max max-w-full grid-cols-1 gap-2 md:grid-cols-2">
+        <Button
+          type="button"
+          size="lg"
+          variant="destructive"
+          isLoading={mutation.isPending}
+          disabled={mutation.isPending}
+          onClick={confirm}
+        >
+          Удалить
+        </Button>
+        <Button
+          type="button"
+          size="lg"
+          variant="outline"
+          disabled={mutation.isPending}
+          onClick={() => handleOpenChange(false)}
+        >
+          Отмена
+        </Button>
+      </div>
     </ResponsiveFormDialog>
   )
 }

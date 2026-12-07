@@ -1,6 +1,10 @@
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/shared/api/client'
 
-import type { PlannedEvent, PlannedEventPayload } from '../model/types'
+import type {
+  PlannedEvent,
+  PlannedEventPayload,
+  UpdatePlannedEventPayload,
+} from '../model/types'
 
 const PLANNED_EVENT_PATH = '/planned-event'
 
@@ -16,7 +20,7 @@ export function createPlannedEvent(
 
 export function updatePlannedEvent(
   id: string,
-  payload: PlannedEventPayload,
+  payload: UpdatePlannedEventPayload,
 ): Promise<PlannedEvent> {
   return apiPatch<PlannedEvent>(
     `${PLANNED_EVENT_PATH}/${encodeURIComponent(id)}`,
@@ -24,6 +28,10 @@ export function updatePlannedEvent(
   )
 }
 
-export function deletePlannedEvent(id: string): Promise<void> {
-  return apiDelete<void>(`${PLANNED_EVENT_PATH}/${encodeURIComponent(id)}`)
+export function deletePlannedEvent(
+  id: string,
+  deletePlans: boolean,
+): Promise<void> {
+  const path = `${PLANNED_EVENT_PATH}/${encodeURIComponent(id)}`
+  return apiDelete<void>(deletePlans ? `${path}/with-plans` : path)
 }

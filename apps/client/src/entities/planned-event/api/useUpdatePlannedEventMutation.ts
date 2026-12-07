@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import type { PlannedEvent, PlannedEventPayload } from '../model/types'
+import type { PlannedEvent, UpdatePlannedEventPayload } from '../model/types'
 import { updatePlannedEvent } from './plannedEventApi'
 import { plannedEventQueryKeys } from './plannedEventQueryKeys'
 
 type UpdateArgs = {
   id: string
-  payload: PlannedEventPayload
+  payload: UpdatePlannedEventPayload
 }
 
 export function useUpdatePlannedEventMutation() {
@@ -14,7 +14,15 @@ export function useUpdatePlannedEventMutation() {
 
   return useMutation<PlannedEvent, Error, UpdateArgs>({
     mutationFn: ({ id, payload }) => updatePlannedEvent(id, payload),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: plannedEventQueryKeys.all }),
+    onSuccess: async (updatedEvent) => {
+      const queryKey = plannedEventQueryKeys.all
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData<PlannedEvent[]>(queryKey, (events) =>
+        events?.map((event) =>
+          event.id === updatedEvent.id ? updatedEvent : event,
+        ),
+      )
+      return queryClient.invalidateQueries({ queryKey })
+    },
   })
 }

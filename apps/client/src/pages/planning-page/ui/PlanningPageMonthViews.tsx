@@ -15,6 +15,7 @@ import {
   Carousel,
   CarouselContent,
   CarouselItem,
+  ListError,
   PageContentLoader,
   SectionLoader,
   SegmentedSwitcher,
@@ -44,7 +45,11 @@ type PlanningPageMonthViewsProps = {
 export function PlanningPageMonthMobileHeader({
   page,
 }: Pick<PlanningPageMonthViewsProps, 'page'>) {
-  if (page.isBudgetLoading || page.isBudgetError) {
+  if (
+    page.isForecastLoading ||
+    page.isBudgetError ||
+    page.forecastEventsStatus(page.periodMonth)
+  ) {
     return null
   }
 
@@ -80,9 +85,25 @@ export function PlanningPageMonthBody({
   onEditEvent,
   onDeleteEvent,
 }: PlanningPageMonthViewsProps) {
+  const metricsEventsStatus = page.forecastEventsStatus(page.periodMonth)
+  const outcomeEventsStatus = page.forecastEventsStatus(
+    page.outcome.months.at(-1)?.month ?? page.periodMonth,
+  )
+  const summaryEventsStatus = page.forecastEventsStatus(
+    page.summary.months.at(-1)?.month ?? page.periodMonth,
+  )
+  const eventsLoading = <SectionLoader label="Загрузка событий" />
+  const eventsError = (
+    <ListError
+      error={null}
+      fallbackMessage="Не удалось загрузить события для расчёта прогноза"
+      onRetry={page.retryEvents}
+    />
+  )
+
   const plansPanel = (
     <div className="flex min-h-0 flex-col gap-4 md:gap-6">
-      {page.isBudgetLoading ? (
+      {page.isForecastLoading || metricsEventsStatus === 'loading' ? (
         <SectionLoader
           label="Загрузка метрик"
           className="hidden md:flex"
@@ -92,6 +113,8 @@ export function PlanningPageMonthBody({
           className="hidden md:block"
           message={page.budgetErrorMessage}
         />
+      ) : metricsEventsStatus === 'error' ? (
+        <div className="hidden md:block">{eventsError}</div>
       ) : (
         <PlanningMonthMetrics
           className="hidden md:grid"
@@ -122,6 +145,13 @@ export function PlanningPageMonthBody({
     <PlanningOutcomeForecast
       outcome={page.outcome}
       onHorizonChange={page.setOutcomeHorizon}
+      contentFallback={
+        outcomeEventsStatus === 'loading'
+          ? eventsLoading
+          : outcomeEventsStatus === 'error'
+            ? eventsError
+            : undefined
+      }
     />
   )
 
@@ -145,10 +175,20 @@ export function PlanningPageMonthBody({
       summary={page.summary}
       events={page.events}
       horizonControl={summaryHorizonControl}
+      contentFallback={
+        summaryEventsStatus === 'loading'
+          ? eventsLoading
+          : summaryEventsStatus === 'error'
+            ? eventsError
+            : undefined
+      }
       onEditEvent={onEditEvent}
       onDeleteEvent={onDeleteEvent}
-      isEventsLoading={page.isEventsLoading}
+      onToggleForecast={page.setEventForecast}
+      pendingForecastEventId={page.pendingForecastEventId}
       eventsError={page.eventsError}
+      isEventsLoading={page.isEventsLoading}
+      onRetryEvents={page.canRetryEvents ? page.retryEvents : undefined}
     />
   )
 

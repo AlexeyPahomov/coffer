@@ -207,12 +207,13 @@ model PlannedExpense {
 }
 
 model PlannedEvent {
-  id         String   @id @default(uuid())
-  user_id    String
-  title      String
-  icon_name  String   @default("gift")
-  icon_color String   @default("purple")
-  created_at DateTime @default(now())
+  id                  String   @id @default(uuid())
+  user_id             String
+  title               String
+  icon_name           String   @default("gift")
+  icon_color          String   @default("purple")
+  include_in_forecast Boolean  @default(true)
+  created_at          DateTime @default(now())
 
   plannedExpenses PlannedExpense[]
 

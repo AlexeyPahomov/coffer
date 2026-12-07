@@ -32,6 +32,9 @@ function PlannedEventName({ event }: { event: PlannedEvent }) {
         className="size-6 [&_svg]:size-3.5"
       />
       <span className="truncate">{event.title}</span>
+      {event.include_in_forecast === false ? (
+        <span className="shrink-0 text-xs text-muted-foreground">Вне прогноза</span>
+      ) : null}
     </span>
   )
 }

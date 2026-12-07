@@ -23,6 +23,12 @@ export function PlanningPagePlansSection({
   onEditPlanned,
   onFinishPlanned,
 }: PlanningPagePlansSectionProps) {
+  const excludedEventIds = new Set(
+    page.events
+      .filter((event) => event.include_in_forecast === false)
+      .map((event) => event.id),
+  )
+
   return (
     <div className={planningPagePlansSectionClassName}>
       {page.periodPlanned.length === 0 ? (
@@ -38,6 +44,9 @@ export function PlanningPagePlansSection({
             <PlannedExpenseCard
               key={item.id}
               item={item}
+              eventExcludedFromForecast={
+                item.event_id !== null && excludedEventIds.has(item.event_id)
+              }
               category={resolvePlannedExpenseCategory(
                 item,
                 page.expenseCategories,

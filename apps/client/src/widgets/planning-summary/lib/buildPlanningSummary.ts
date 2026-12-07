@@ -1,4 +1,5 @@
 import type { PlannedEvent } from '@/entities/planned-event/model/types'
+import { filterForecastPlans } from '@/entities/planned-event/lib/filterForecastPlans'
 import type { PlannedExpense } from '@/entities/planned-expense/model/types'
 import type {
   OutcomeHorizon,
@@ -22,8 +23,9 @@ export type PlanningSummaryMonth = {
   label: string
   total: number
   sources: PlanFundingSources
-  /** Планы месяца, крупные первыми. */
+  /** Планы месяца, учтённые в прогнозе, крупные первыми. */
   plans: PlannedExpense[]
+  excludedPlans: PlannedExpense[]
   deficit: number
   savingsBalance: number
 }
@@ -126,10 +128,13 @@ export function buildPlanningSummary({
   initialSavingsBalance,
 }: BuildPlanningSummaryInput): PlanningSummary {
   const upcoming = plannedExpenses.filter(isUpcomingPlan)
+  const forecastPlans = filterForecastPlans(upcoming, events)
+  const forecastPlanIds = new Set(forecastPlans.map((plan) => plan.id))
+  const excludedPlans = upcoming.filter((plan) => !forecastPlanIds.has(plan.id))
   const planSources = new Map<string, PlanFundingSources>()
 
   const months = outcomeMonths.map((point): PlanningSummaryMonth => {
-    const plans = upcoming
+    const plans = forecastPlans
       .filter((plan) => plan.period_month === point.month)
       .sort((a, b) => b.amount - a.amount)
     const sources = plans.map((plan) => {
@@ -143,6 +148,9 @@ export function buildPlanningSummary({
       total: sumAmounts(plans),
       sources: sources.reduce(addSources, EMPTY_FUNDING_SOURCES),
       plans,
+      excludedPlans: excludedPlans
+        .filter((plan) => plan.period_month === point.month)
+        .sort((a, b) => b.amount - a.amount),
       deficit: point.deficit,
       savingsBalance: point.savingsBalance,
     }

@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from 'react'
+import { memo, useState, type ReactNode } from 'react'
 
 import type { PlannedEvent } from '@/entities/planned-event/model/types'
 import { cn } from '@/shared/lib/utils'
@@ -14,10 +14,14 @@ export type PlanningSummaryProps = {
   events: readonly PlannedEvent[]
   /** Переключатель горизонта сводки (свой, не связан с вкладкой «Прогноз»). */
   horizonControl: ReactNode
+  contentFallback?: ReactNode
   onEditEvent: (event: PlannedEvent) => void
   onDeleteEvent: (event: PlannedEvent) => void
-  isEventsLoading?: boolean
+  onToggleForecast: (event: PlannedEvent) => void
+  pendingForecastEventId?: string
   eventsError?: string | null
+  isEventsLoading?: boolean
+  onRetryEvents?: () => void
   className?: string
 }
 
@@ -32,12 +36,22 @@ export const PlanningSummary = memo(function PlanningSummary({
   summary,
   events,
   horizonControl,
+  contentFallback,
   onEditEvent,
   onDeleteEvent,
-  isEventsLoading,
+  onToggleForecast,
+  pendingForecastEventId,
   eventsError,
+  isEventsLoading,
+  onRetryEvents,
   className,
 }: PlanningSummaryProps) {
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null)
+  const hasForecastData = summary.total > 0 || summary.deficitMonths.length > 0
+  const showTimeline =
+    hasForecastData ||
+    summary.months.some((month) => month.excludedPlans.length > 0)
+
   return (
     <div className={cn('flex flex-col gap-4 md:gap-6', className)}>
       <section className={cardClassName}>
@@ -45,16 +59,18 @@ export const PlanningSummary = memo(function PlanningSummary({
           <h3 className="text-sm font-semibold text-zinc-800">Сводка планов</h3>
           {horizonControl}
         </header>
-        {summary.total > 0 ? (
-          <PlanningSummaryHeadline summary={summary} />
-        ) : (
-          <p className="text-sm text-zinc-500">
-            На горизонте нет предстоящих планов.
-          </p>
+        {contentFallback ?? (
+          hasForecastData ? (
+            <PlanningSummaryHeadline summary={summary} />
+          ) : (
+            <p className="text-sm text-zinc-500">
+              На этом горизонте в прогнозе нет трат.
+            </p>
+          )
         )}
       </section>
 
-      {summary.total > 0 ? (
+      {!contentFallback && showTimeline ? (
         <section className={cardClassName}>
           <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="text-sm font-semibold text-zinc-800">
@@ -64,31 +80,41 @@ export const PlanningSummary = memo(function PlanningSummary({
               Нажмите на месяц, чтобы увидеть его планы
             </span>
           </header>
-          <PlanningSummaryTimeline summary={summary} events={events} />
+          <PlanningSummaryTimeline
+            summary={summary}
+            events={events}
+            pickedMonth={pickedMonth}
+            onPickMonth={setPickedMonth}
+          />
         </section>
       ) : null}
 
-      <div className="grid gap-4 md:gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section className={cardClassName}>
-          <h3 className="text-sm font-semibold text-zinc-800">События</h3>
-          <PlanningSummaryEvents
-            events={summary.events}
-            onEditEvent={onEditEvent}
-            onDeleteEvent={onDeleteEvent}
-            isLoading={isEventsLoading}
-            error={eventsError}
-          />
-        </section>
-        <section className={cn(cardClassName, 'flex flex-col')}>
-          <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h3 className="text-sm font-semibold text-zinc-800">
-              Накопления после планов
-            </h3>
-            <span className="text-xs text-zinc-500">на конец месяца</span>
-          </header>
-          <PlanningSummarySavings summary={summary} />
-        </section>
-      </div>
+      {!contentFallback ? (
+        <div className="grid gap-4 md:gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <section className={cardClassName}>
+            <h3 className="text-sm font-semibold text-zinc-800">События</h3>
+            <PlanningSummaryEvents
+              events={summary.events}
+              onEditEvent={onEditEvent}
+              onDeleteEvent={onDeleteEvent}
+              onToggleForecast={onToggleForecast}
+              pendingForecastEventId={pendingForecastEventId}
+              error={eventsError}
+              isLoading={isEventsLoading}
+              onRetry={onRetryEvents}
+            />
+          </section>
+          <section className={cn(cardClassName, 'flex flex-col')}>
+            <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h3 className="text-sm font-semibold text-zinc-800">
+                Накопления после планов
+              </h3>
+              <span className="text-xs text-zinc-500">на конец месяца</span>
+            </header>
+            <PlanningSummarySavings summary={summary} />
+          </section>
+        </div>
+      ) : null}
     </div>
   )
 })

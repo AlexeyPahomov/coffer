@@ -46,4 +46,13 @@ export class PlannedEventController {
   ): Promise<void> {
     await this.plannedEventService.remove(id, userId);
   }
+
+  @Delete(':id/with-plans')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removeWithPlans(
+    @Param('id') id: string,
+    @CurrentUser() userId: string,
+  ): Promise<void> {
+    await this.plannedEventService.remove(id, userId, true);
+  }
 }

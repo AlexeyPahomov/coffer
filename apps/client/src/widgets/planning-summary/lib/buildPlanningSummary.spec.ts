@@ -56,6 +56,7 @@ const greece: PlannedEvent = {
   title: 'Греция',
   icon_name: 'plane',
   icon_color: 'blue',
+  include_in_forecast: true,
 }
 
 const savingsInput = {
@@ -173,6 +174,42 @@ describe('buildPlanningSummary', () => {
       { total: 180_000, horizonTotal: 0, from: '2027-09-10' },
       { total: 0, plans: [], from: null, to: null },
     ])
+  })
+
+  it('показывает выключенное событие, но исключает его планы из итогов', () => {
+    const hotel = plan('hotel', '2027-01', 60_000, {
+      event_id: greece.id,
+      status: 'RESERVED',
+      reserved_amount: 15_000,
+      savings_category_id: 's',
+      savings_amount: 20_000,
+    })
+    const standalone = plan('standalone', '2027-02', 10_000)
+    const summary = buildPlanningSummary({
+      outcomeMonths,
+      plannedExpenses: [
+        hotel,
+        standalone,
+        plan('paid-tickets', '2027-01', 20_000, {
+          event_id: greece.id,
+          status: 'COMPLETED',
+        }),
+      ],
+      events: [{ ...greece, include_in_forecast: false }],
+      ...savingsInput,
+    })
+
+    expect(summary.total).toBe(10_000)
+    expect(summary.bigPlans).toEqual([])
+    expect(summary.months.map((month) => month.plans)).toEqual([[], [standalone]])
+    expect(summary.months.map((month) => month.excludedPlans)).toEqual([[hotel], []])
+    expect(summary.planSources.has(hotel.id)).toBe(false)
+    expect(summary.events[0]).toMatchObject({
+      plans: [hotel],
+      total: 60_000,
+      savingsTotal: 20_000,
+      horizonTotal: 0,
+    })
   })
 
   it('план на savings-конверт целиком идёт из накоплений', () => {

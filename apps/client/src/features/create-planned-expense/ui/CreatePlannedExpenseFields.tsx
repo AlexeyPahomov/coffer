@@ -59,18 +59,30 @@ export function CreatePlannedExpenseFields({
   const onFieldChange = createPlannedExpenseInputChangeHandler(onChange)
   const noCategories = categories.length === 0
   const planPeriodMonth = values.planned_date.slice(0, 7)
-  // Пересчёт прогноза — только при смене месяца, не на каждый ввод.
+  const eventsQuery = usePlannedEventsQuery()
+  const isNewEvent = values.event_id === NEW_PLANNED_EVENT_VALUE
+  const selectedEvent = eventsQuery.data?.find(
+    (event) => event.id === values.event_id,
+  )
+  const isOutsideForecast = selectedEvent?.include_in_forecast === false
+  const isEventStatusUnknown =
+    Boolean(values.event_id) && !isNewEvent && !selectedEvent
+  // Пересчёт зависит от месяца и участия события в прогнозе, а не от ввода суммы.
   const availableFunds = useMemo(
     () =>
-      planPeriodMonth
+      planPeriodMonth && !isOutsideForecast && !isEventStatusUnknown
         ? (resolveAvailableFunds?.(planPeriodMonth, editingPlanId) ?? null)
         : null,
-    [editingPlanId, planPeriodMonth, resolveAvailableFunds],
+    [
+      editingPlanId,
+      isEventStatusUnknown,
+      isOutsideForecast,
+      planPeriodMonth,
+      resolveAvailableFunds,
+    ],
   )
   const savingsAmountError = resolvePlannedExpenseSavingsAmountError(values)
   const isFromSavings = Boolean(values.savings_category_id)
-  const eventsQuery = usePlannedEventsQuery()
-  const isNewEvent = values.event_id === NEW_PLANNED_EVENT_VALUE
 
   return (
     <>
@@ -220,7 +232,11 @@ export function CreatePlannedExpenseFields({
           </div>
         </div>
       ) : null}
-      {availableFunds ? (
+      {isOutsideForecast ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Трата войдёт в прогноз, когда вы включите событие.
+        </p>
+      ) : availableFunds ? (
         <PlannedExpenseFundsHint
           values={values}
           periodMonth={planPeriodMonth}

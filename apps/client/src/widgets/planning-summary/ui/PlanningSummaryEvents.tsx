@@ -1,4 +1,4 @@
-import { MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 
 import { formatPlanningPeriodLabel } from '@/entities/budget'
 import type { PlannedEvent } from '@/entities/planned-event/model/types'
@@ -12,6 +12,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  SectionLoader,
 } from '@/shared/ui'
 
 import type { PlanningSummaryEvent } from '../lib/buildPlanningSummary'
@@ -24,8 +25,11 @@ type PlanningSummaryEventsProps = {
   events: readonly PlanningSummaryEvent[]
   onEditEvent: (event: PlannedEvent) => void
   onDeleteEvent: (event: PlannedEvent) => void
-  isLoading?: boolean
+  onToggleForecast: (event: PlannedEvent) => void
+  pendingForecastEventId?: string
   error?: string | null
+  isLoading?: boolean
+  onRetry?: () => void
 }
 
 /** «ноя» — краткое название месяца плана. */
@@ -37,15 +41,31 @@ export function PlanningSummaryEvents({
   events,
   onEditEvent,
   onDeleteEvent,
-  isLoading,
+  onToggleForecast,
+  pendingForecastEventId,
   error,
+  isLoading,
+  onRetry,
 }: PlanningSummaryEventsProps) {
+  if (isLoading) {
+    return <SectionLoader label="Загрузка событий" />
+  }
+
   const errorMessage = error ? (
-    <p className="text-sm text-destructive">{error}</p>
+    <div className="flex flex-wrap items-center gap-2">
+      <p role="alert" className="text-sm text-destructive">
+        {error}
+      </p>
+      {onRetry ? (
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          Повторить
+        </Button>
+      ) : null}
+    </div>
   ) : null
 
   if (events.length === 0) {
-    if (isLoading || error) {
+    if (error) {
       return errorMessage
     }
     return (
@@ -63,19 +83,23 @@ export function PlanningSummaryEvents({
         {events.map(({ event, plans, total, savingsTotal, from, to }) => (
           <li
             key={event.id}
-            className="flex min-w-0 flex-col gap-2 rounded-xl border border-zinc-200 p-3.5"
+            data-excluded={event.include_in_forecast === false}
+            className="group/event flex min-w-0 flex-col gap-2 rounded-xl border border-zinc-200 p-3.5 data-[excluded=true]:bg-zinc-50"
           >
             <div className="flex items-start gap-3">
               <PlannedExpenseIconAvatar
                 iconName={event.icon_name}
                 iconColor={event.icon_color}
-                className="size-9"
+                className="size-9 group-data-[excluded=true]/event:grayscale"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-zinc-900">
+                <p className="truncate text-sm font-semibold text-zinc-900 group-data-[excluded=true]/event:text-zinc-500">
                   {event.title}
+                  {event.include_in_forecast === false ? (
+                    <span className="sr-only"> (вне прогноза)</span>
+                  ) : null}
                 </p>
-                <p className="text-base font-semibold text-zinc-900 tabular-nums">
+                <p className="text-base font-semibold text-zinc-900 tabular-nums group-data-[excluded=true]/event:text-zinc-500">
                   {formatMoneyWithRub(total)}
                 </p>
               </div>
@@ -85,12 +109,27 @@ export function PlanningSummaryEvents({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Действия с событием"
+                    aria-label={`Действия с событием «${event.title}»`}
+                    isLoading={pendingForecastEventId === event.id}
                   >
                     <MoreVertical />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    disabled={pendingForecastEventId !== undefined}
+                    onSelect={() => onToggleForecast(event)}
+                  >
+                    {event.include_in_forecast === false ? (
+                      <>
+                        <Eye /> Вернуть в прогноз
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff /> Исключить из прогноза
+                      </>
+                    )}
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => onEditEvent(event)}>
                     <Pencil />
                     Изменить
@@ -116,7 +155,7 @@ export function PlanningSummaryEvents({
             ) : (
               <p className="text-xs text-zinc-500">Нет предстоящих планов</p>
             )}
-            <ul className="space-y-0.5 text-xs text-zinc-600">
+            <ul className="space-y-0.5 text-xs text-zinc-600 group-data-[excluded=true]/event:text-zinc-500">
               {plans.map((plan) => (
                 <li key={plan.id} className="flex justify-between gap-3">
                   <span className="min-w-0 truncate">

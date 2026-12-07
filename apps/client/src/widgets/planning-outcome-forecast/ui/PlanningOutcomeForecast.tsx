@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { formatAmount } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui'
@@ -11,6 +13,7 @@ import {
 export type PlanningOutcomeForecastProps = {
   outcome: PlanningOutcome
   onHorizonChange: (horizon: OutcomeHorizon) => void
+  contentFallback?: ReactNode
   className?: string
 }
 
@@ -93,6 +96,7 @@ function OutcomeTrajectory({
 export function PlanningOutcomeForecast({
   outcome,
   onHorizonChange,
+  contentFallback,
   className,
 }: PlanningOutcomeForecastProps) {
   return (
@@ -109,14 +113,17 @@ export function PlanningOutcomeForecast({
         <OutcomeHorizonSelector value={outcome.horizon} onChange={onHorizonChange} />
       </header>
 
-      {outcome.hasDeficit ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          На горизонте прогнозируется дефицит свободного пула — план трат
-          превышает ликвидность.
-        </p>
-      ) : null}
-
-      <OutcomeTrajectory months={outcome.months} />
+      {contentFallback ?? (
+        <>
+          {outcome.hasDeficit ? (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              На горизонте прогнозируется дефицит свободного пула — план трат
+              превышает ликвидность.
+            </p>
+          ) : null}
+          <OutcomeTrajectory months={outcome.months} />
+        </>
+      )}
     </section>
   )
 }

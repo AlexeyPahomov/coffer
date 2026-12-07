@@ -9,6 +9,7 @@ import { cn } from '@/shared/lib/utils'
 import {
   Badge,
   Button,
+  InfoHint,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -55,6 +56,7 @@ const statusBadgeStaticClassName = 'rounded-md bg-zinc-100 text-zinc-600'
 
 export type PlannedExpenseCardProps = {
   item: PlannedExpense
+  eventExcludedFromForecast?: boolean
   category?: Category | null
   /** Конверт накоплений, если часть суммы берётся из него. */
   savingsCategory?: Category | null
@@ -72,6 +74,7 @@ export type PlannedExpenseCardProps = {
 
 export function PlannedExpenseCard({
   item,
+  eventExcludedFromForecast = false,
   category = null,
   savingsCategory = null,
   onReserve,
@@ -86,6 +89,8 @@ export function PlannedExpenseCard({
   className,
 }: PlannedExpenseCardProps) {
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
+  const showForecastExclusion =
+    item.status === 'PLANNED' && eventExcludedFromForecast
   const statusMutationPending = pendingStatusMutation != null
   const isPendingForItem = pendingStatusMutation?.id === item.id
   const isReserveLoading =
@@ -264,7 +269,13 @@ export function PlannedExpenseCard({
     )
 
   return (
-    <article className={cn(plannedExpenseCardClassName, className)}>
+    <article
+      className={cn(
+        plannedExpenseCardClassName,
+        showForecastExclusion && 'bg-muted/50',
+        className,
+      )}
+    >
       <div className={plannedExpenseCardSourceMobileClassName}>
         <PlannedExpenseSourceIcon
           category={category}
@@ -282,7 +293,14 @@ export function PlannedExpenseCard({
           />
 
           <div className={plannedExpenseCardTextClassName}>
-            <h3 className={plannedExpenseCardTitleClassName}>{item.title}</h3>
+            <div className="flex items-center gap-1">
+              <h3 className={plannedExpenseCardTitleClassName}>{item.title}</h3>
+              {showForecastExclusion ? (
+                <InfoHint label="Участие в прогнозе">
+                  Событие исключено из прогноза
+                </InfoHint>
+              ) : null}
+            </div>
             {item.description ? (
               <p className={plannedExpenseCardDescriptionClassName}>
                 {item.description}
