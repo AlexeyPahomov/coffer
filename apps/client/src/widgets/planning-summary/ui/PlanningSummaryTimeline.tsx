@@ -20,7 +20,7 @@ const BAR_AREA_HEIGHT_PX = 160
 type PlanningSummaryTimelineProps = {
   summary: PlanningSummary
   events: readonly PlannedEvent[]
-  pickedMonth: string | null
+  selected: PlanningSummaryMonth | undefined
   onPickMonth: (month: string) => void
 }
 
@@ -97,14 +97,9 @@ function MonthBar({
 export function PlanningSummaryTimeline({
   summary,
   events,
-  pickedMonth,
+  selected,
   onPickMonth,
 }: PlanningSummaryTimelineProps) {
-  const selected =
-    summary.months.find((month) => month.month === pickedMonth) ??
-    summary.peakMonth ??
-    summary.months.find((month) => month.excludedPlans.length > 0) ??
-    summary.months[0]
   const rows = selected
     ? [
         ...selected.plans.map((plan) => ({ plan, excluded: false })),

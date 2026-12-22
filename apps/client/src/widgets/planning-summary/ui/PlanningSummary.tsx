@@ -51,6 +51,12 @@ export const PlanningSummary = memo(function PlanningSummary({
   const showTimeline =
     hasForecastData ||
     summary.months.some((month) => month.excludedPlans.length > 0)
+  const selectedMonth = showTimeline
+    ? summary.months.find((month) => month.month === pickedMonth) ??
+      summary.peakMonth ??
+      summary.months.find((month) => month.excludedPlans.length > 0) ??
+      summary.months[0]
+    : undefined
 
   return (
     <div className={cn('flex flex-col gap-4 md:gap-6', className)}>
@@ -83,7 +89,7 @@ export const PlanningSummary = memo(function PlanningSummary({
           <PlanningSummaryTimeline
             summary={summary}
             events={events}
-            pickedMonth={pickedMonth}
+            selected={selectedMonth}
             onPickMonth={setPickedMonth}
           />
         </section>
@@ -111,7 +117,10 @@ export const PlanningSummary = memo(function PlanningSummary({
               </h3>
               <span className="text-xs text-zinc-500">на конец месяца</span>
             </header>
-            <PlanningSummarySavings summary={summary} />
+            <PlanningSummarySavings
+              summary={summary}
+              selectedMonth={selectedMonth?.month}
+            />
           </section>
         </div>
       ) : null}

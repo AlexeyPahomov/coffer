@@ -12,8 +12,10 @@ const growTransitionClassName =
 
 export function PlanningSummarySavings({
   summary,
+  selectedMonth,
 }: {
   summary: PlanningSummary
+  selectedMonth?: string
 }) {
   const max = Math.max(
     ...summary.months.map((month) => Math.max(0, month.savingsBalance)),
@@ -25,15 +27,19 @@ export function PlanningSummarySavings({
       className="-mx-1 flex flex-1 flex-col overflow-x-auto"
       data-carousel-no-swipe
     >
-      <div className="flex min-w-max flex-1 gap-0.5 px-1 pb-2.5 md:min-w-0">
+      <div className="flex min-w-max flex-1 gap-0.5 px-1 pb-1 md:min-w-0">
         {summary.months.map((month) => {
+          const selected = month.month === selectedMonth
           const isLowest = month.month === lowest
           const withdraws = month.sources.savings > 0
           const value = Math.max(0, month.savingsBalance)
           return (
             <div
               key={month.month}
-              className="flex min-w-11 flex-1 flex-col items-center gap-1"
+              className={cn(
+                'flex min-w-11 flex-1 flex-col items-center gap-1 rounded-xl pb-1.5 transition-colors',
+                selected && 'bg-violet-50',
+              )}
               title={`${month.label}: ${formatMoneyWithRub(month.savingsBalance)}`}
             >
               {/*
@@ -73,7 +79,12 @@ export function PlanningSummarySavings({
                   ) : null}
                 </div>
               </div>
-              <span className="text-xs text-zinc-500">
+              <span
+                className={cn(
+                  'text-xs',
+                  selected ? 'font-semibold text-violet-700' : 'text-zinc-500',
+                )}
+              >
                 {month.label.slice(0, 3).toLowerCase()}
               </span>
             </div>
