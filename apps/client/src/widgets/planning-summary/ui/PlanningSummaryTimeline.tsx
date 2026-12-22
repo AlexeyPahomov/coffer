@@ -1,7 +1,9 @@
 import { TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import type { PlannedEvent } from '@/entities/planned-event/model/types'
 import { formatMoneyWithRub } from '@/shared/lib/format'
+import { useElementHeight } from '@/shared/lib/useElementHeight'
 import { cn } from '@/shared/lib/utils'
 
 import {
@@ -47,7 +49,8 @@ function MonthBar({
       aria-pressed={selected}
       aria-label={`${month.label}: ${formatMoneyWithRub(month.total)}`}
       className={cn(
-        'group flex min-w-11 flex-1 flex-col items-center gap-1.5 rounded-xl px-1 pt-2 pb-1.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'group flex min-w-11 flex-1 flex-col items-center gap-1.5 rounded-xl px-1 pt-2 pb-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-out',
         selected ? 'bg-violet-50' : 'hover:bg-zinc-50',
       )}
     >
@@ -81,7 +84,7 @@ function MonthBar({
       </div>
       <span
         className={cn(
-          'text-xs',
+          'text-xs motion-safe:transition-[color,font-weight] motion-safe:duration-200 motion-safe:ease-out',
           selected ? 'font-semibold text-violet-700' : 'text-zinc-500',
         )}
       >
@@ -91,6 +94,26 @@ function MonthBar({
         {bigPlan?.title ?? ''}
       </span>
     </button>
+  )
+}
+
+function MonthDetails({ month, children }: { month: string; children: ReactNode }) {
+  const { ref, height } = useElementHeight<HTMLDivElement>()
+
+  return (
+    <div
+      className="box-content overflow-clip border-t border-zinc-100 motion-safe:transition-[height] motion-safe:duration-250 motion-safe:ease-out"
+      style={{ height }}
+    >
+      <div ref={ref}>
+        <div
+          key={month}
+          className="space-y-1 pt-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200 motion-safe:ease-out"
+        >
+          {children}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -129,10 +152,7 @@ export function PlanningSummaryTimeline({
       </div>
 
       {selected ? (
-        <div
-          key={selected.month}
-          className="space-y-1 border-t border-zinc-100 pt-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300"
-        >
+        <MonthDetails month={selected.month}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h4 className="text-sm font-semibold text-zinc-800">
               {selected.label} ·{' '}
@@ -169,7 +189,7 @@ export function PlanningSummaryTimeline({
               В этом месяце предстоящих планов нет.
             </p>
           )}
-        </div>
+        </MonthDetails>
       ) : null}
     </div>
   )

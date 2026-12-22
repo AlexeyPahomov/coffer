@@ -37,7 +37,8 @@ export function PlanningSummarySavings({
             <div
               key={month.month}
               className={cn(
-                'flex min-w-11 flex-1 flex-col items-center gap-1 rounded-xl pb-1.5 transition-colors',
+                'flex min-w-11 flex-1 flex-col items-center gap-1 rounded-xl pb-1.5',
+                'motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-out',
                 selected && 'bg-violet-50',
               )}
               title={`${month.label}: ${formatMoneyWithRub(month.savingsBalance)}`}
@@ -81,7 +82,7 @@ export function PlanningSummarySavings({
               </div>
               <span
                 className={cn(
-                  'text-xs',
+                  'text-xs motion-safe:transition-[color,font-weight] motion-safe:duration-200 motion-safe:ease-out',
                   selected ? 'font-semibold text-violet-700' : 'text-zinc-500',
                 )}
               >
