@@ -86,6 +86,7 @@ export function EditPlannedEventDialog({
       onOpenChange={onOpenChange}
       title="Событие"
       description="Название и иконка события"
+      bodyClassName="space-y-4 md:pt-0"
     >
       {event ? (
         <EditPlannedEventForm
