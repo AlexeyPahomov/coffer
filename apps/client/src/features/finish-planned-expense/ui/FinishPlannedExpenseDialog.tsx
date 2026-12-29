@@ -37,7 +37,12 @@ export function FinishPlannedExpenseDialog({
   const savingsNote = item ? formatFinishPlannedExpenseSavingsNote(item) : null
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!form.isPending) onOpenChange(next)
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{finishPlannedExpenseDialogTitle}</DialogTitle>

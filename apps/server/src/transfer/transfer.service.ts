@@ -47,7 +47,8 @@ export class TransferService {
     return snapshot ? toMoneyNumber(snapshot.closing_balance.toString()) : 0;
   }
 
-  async create(userId: string, dto: CreateTransferDto) {
+  /** Общая проверка для обычного перевода и проведения плана в одной транзакции. */
+  async prepareCreate(userId: string, dto: CreateTransferDto) {
     if (dto.amount <= 0) {
       throw new BadRequestException('Transfer amount must be positive');
     }
@@ -81,15 +82,18 @@ export class TransferService {
       throw new BadRequestException('Insufficient funds in source envelope');
     }
 
-    const transfer = await this.prisma.transfer.create({
-      data: {
-        user_id: userId,
-        from_category_id: dto.from_category_id,
-        to_category_id: dto.to_category_id ?? null,
-        amount: dto.amount,
-        period_month: periodDate,
-      },
-    });
+    return {
+      user_id: userId,
+      from_category_id: dto.from_category_id,
+      to_category_id: dto.to_category_id ?? null,
+      amount: dto.amount,
+      period_month: periodDate,
+    };
+  }
+
+  async create(userId: string, dto: CreateTransferDto) {
+    const data = await this.prepareCreate(userId, dto);
+    const transfer = await this.prisma.transfer.create({ data });
 
     await awaitBudgetProjection(
       this.logger,

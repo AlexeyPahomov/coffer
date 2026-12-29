@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { PlannedExpense, UpdatePlannedExpensePayload } from '../model/types'
 import { invalidatePlannedExpenseCache } from './invalidatePlannedExpenseCache'
 import { updatePlannedExpense } from './plannedExpenseApi'
+import { updatePlannedExpenseCache } from './updatePlannedExpenseCache'
 
 type UpdateArgs = {
   id: string
@@ -14,6 +15,7 @@ export function useUpdatePlannedExpenseMutation() {
 
   return useMutation<PlannedExpense, Error, UpdateArgs>({
     mutationFn: ({ id, payload }) => updatePlannedExpense(id, payload),
-    onSuccess: () => invalidatePlannedExpenseCache(queryClient),
+    onSuccess: (plan) => updatePlannedExpenseCache(queryClient, plan),
+    onSettled: () => invalidatePlannedExpenseCache(queryClient),
   })
 }

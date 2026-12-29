@@ -54,7 +54,7 @@ export function PlanningPagePlansSection({
               savingsCategory={page.savingsCategories.find(
                 (category) => category.id === item.savings_category_id,
               )}
-              onReserve={(id) => page.reserve(id, item.amount)}
+              onReserve={page.reserve}
               onDeletePlan={page.deletePlan}
               onUnreserve={page.unreserve}
               onFinish={

@@ -4,6 +4,7 @@ import type { PlannedExpense } from '../model/types'
 import { invalidatePlannedExpenseCache } from './invalidatePlannedExpenseCache'
 import type { PlannedExpenseStatusMutationArgs } from '../lib/fullReserveMutationArgs'
 import { updatePlannedExpense } from './plannedExpenseApi'
+import { updatePlannedExpenseCache } from './updatePlannedExpenseCache'
 
 export function usePlannedExpenseStatusMutation() {
   const queryClient = useQueryClient()
@@ -16,6 +17,7 @@ export function usePlannedExpenseStatusMutation() {
           ? { reserved_amount: reserveAmount }
           : {}),
       }),
-    onSuccess: () => invalidatePlannedExpenseCache(queryClient),
+    onSuccess: (plan) => updatePlannedExpenseCache(queryClient, plan),
+    onSettled: () => invalidatePlannedExpenseCache(queryClient),
   })
 }

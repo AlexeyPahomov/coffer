@@ -21,6 +21,7 @@ import type { CreatePlannedExpenseFormValues } from './types'
 
 type UseCreatePlannedExpenseFormOptions = {
   editingPlannedExpense?: PlannedExpense | null
+  initialEventId?: string
   onSuccess?: () => void
 }
 
@@ -29,18 +30,20 @@ export function useCreatePlannedExpenseForm(
 ) {
   const editingPlannedExpense = options?.editingPlannedExpense ?? null
   const isEditing = editingPlannedExpense != null
-  const editingId = editingPlannedExpense?.id ?? null
+  const initialEventId = options?.initialEventId
 
   const createMutation = useCreatePlannedExpenseMutation()
   const updateMutation = useUpdatePlannedExpenseMutation()
   const createEventMutation = useCreatePlannedEventMutation()
   const [values, setValues] = useState(() =>
-    resolvePlannedExpenseFormValues(editingPlannedExpense),
+    resolvePlannedExpenseFormValues(editingPlannedExpense, initialEventId),
   )
 
   useEffect(() => {
-    setValues(resolvePlannedExpenseFormValues(editingPlannedExpense))
-  }, [editingId, editingPlannedExpense])
+    setValues(
+      resolvePlannedExpenseFormValues(editingPlannedExpense, initialEventId),
+    )
+  }, [editingPlannedExpense, initialEventId])
 
   const patchValues = (patch: Partial<CreatePlannedExpenseFormValues>) => {
     setValues((prev) => ({ ...prev, ...patch }))
@@ -107,7 +110,8 @@ export function useCreatePlannedExpenseForm(
     if (isEditing && editingPlannedExpense) {
       const payload: UpdatePlannedExpensePayload = {
         title: values.title.trim(),
-        description: values.description.trim() || undefined,
+        // Пустая строка очищает описание, пропущенное поле оставляет его без изменений.
+        description: values.description.trim(),
         icon_name: values.icon_name,
         icon_color: values.icon_color,
         amount,

@@ -1,6 +1,7 @@
 import { memo, useState, type ReactNode } from 'react'
 
 import type { PlannedEvent } from '@/entities/planned-event/model/types'
+import type { PlannedExpense } from '@/entities/planned-expense/model/types'
 import { cn } from '@/shared/lib/utils'
 
 import type { PlanningSummary as PlanningSummaryData } from '../lib/buildPlanningSummary'
@@ -15,6 +16,7 @@ export type PlanningSummaryProps = {
   /** Переключатель горизонта сводки (свой, не связан с вкладкой «Прогноз»). */
   horizonControl: ReactNode
   contentFallback?: ReactNode
+  onOpenEvent: (event: PlannedEvent, plan?: PlannedExpense) => void
   onEditEvent: (event: PlannedEvent) => void
   onDeleteEvent: (event: PlannedEvent) => void
   onToggleForecast: (event: PlannedEvent) => void
@@ -37,6 +39,7 @@ export const PlanningSummary = memo(function PlanningSummary({
   events,
   horizonControl,
   contentFallback,
+  onOpenEvent,
   onEditEvent,
   onDeleteEvent,
   onToggleForecast,
@@ -101,6 +104,7 @@ export const PlanningSummary = memo(function PlanningSummary({
             <h3 className="text-sm font-semibold text-zinc-800">События</h3>
             <PlanningSummaryEvents
               events={summary.events}
+              onOpenEvent={onOpenEvent}
               onEditEvent={onEditEvent}
               onDeleteEvent={onDeleteEvent}
               onToggleForecast={onToggleForecast}

@@ -58,11 +58,12 @@ export function plannedExpenseToFormValues(
 
 export function resolvePlannedExpenseFormValues(
   editingItem: PlannedExpense | null | undefined,
+  initialEventId = '',
 ): CreatePlannedExpenseFormValues {
   if (editingItem) {
     return plannedExpenseToFormValues(editingItem)
   }
-  return emptyPlannedExpenseFormValues()
+  return { ...emptyPlannedExpenseFormValues(), event_id: initialEventId }
 }
 
 export function buildPlannedExpenseDatePayload(

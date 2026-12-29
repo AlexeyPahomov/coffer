@@ -114,6 +114,7 @@ export function usePlanningPage() {
   const unfinishMutation = useUnfinishPlannedExpenseMutation()
   const eventsQuery = usePlannedEventsQuery()
   const eventUpdate = useUpdatePlannedEventMutation()
+  const eventDetailsUpdate = useUpdatePlannedEventMutation()
   const { mutate: updateEvent } = eventUpdate
 
   const allPlanned = plannedQuery.data ?? EMPTY_PLANNED_EXPENSES
@@ -426,6 +427,7 @@ export function usePlanningPage() {
     canRetryEvents: eventsQuery.isError && !eventsQuery.isFetching,
     forecastEventsStatus,
     setEventForecast,
+    eventDetailsUpdate,
     pendingForecastEventId: eventUpdate.isPending
       ? eventUpdate.variables.id
       : undefined,
@@ -442,6 +444,9 @@ export function usePlanningPage() {
     selectTabSlide,
     periodLabel: operationalSummary.periodLabel,
     periodPlanned,
+    allPlanned,
+    savingsCategoryIds,
+    plansError: plannedQuery.error,
     projection,
     envelopeCommitments,
     // Будущий месяц: суммы — прогноз по цепочке от факта текущего, а не факт.
@@ -460,8 +465,7 @@ export function usePlanningPage() {
     expenseCategories,
     savingsCategories,
     resolveAvailableFunds,
-    reserve: (id: string, amount: number) =>
-      statusMutation.mutate(fullReserveMutationArgs(id, amount)),
+    reserve: (id: string) => statusMutation.mutate(fullReserveMutationArgs(id)),
     deletePlan: (id: string) => deletePlanMutation.mutate(id),
     unreserve: (id: string) =>
       statusMutation.mutate(unreservePlannedExpenseMutationArgs(id)),

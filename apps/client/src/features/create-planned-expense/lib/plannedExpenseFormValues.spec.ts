@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolvePlannedExpenseSavingsAmountError } from './plannedExpenseFormValues'
+import {
+  resolvePlannedExpenseFormValues,
+  resolvePlannedExpenseSavingsAmountError,
+} from './plannedExpenseFormValues'
 
 describe('resolvePlannedExpenseSavingsAmountError', () => {
   const base = { amount: '100000', savings_category_id: 'cat-savings' }
@@ -38,4 +41,9 @@ describe('resolvePlannedExpenseSavingsAmountError', () => {
       }),
     ).toBeNull()
   })
+})
+
+it('предвыбирает событие только для создания плана в редакторе события', () => {
+  expect(resolvePlannedExpenseFormValues(null, 'trip').event_id).toBe('trip')
+  expect(resolvePlannedExpenseFormValues(null).event_id).toBe('')
 })

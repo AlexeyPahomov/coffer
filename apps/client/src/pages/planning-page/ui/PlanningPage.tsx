@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import type { PlannedEvent } from '@/entities/planned-event/model/types'
 import type { PlannedExpense } from '@/entities/planned-expense/model/types'
@@ -8,7 +8,8 @@ import { EditPlannedEventDialog } from '@/features/edit-planned-event/ui/EditPla
 import { FinishPlannedExpenseDialog } from '@/features/finish-planned-expense/ui/FinishPlannedExpenseDialog'
 import { useDesktopPageSectionTitle } from '@/shared/hooks/use-desktop-page-section-title'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
-import { PageSection } from '@/shared/ui'
+import { getErrorMessage } from '@/shared/lib/errors'
+import { Button, PageSection } from '@/shared/ui'
 
 import {
   planningPageMonthBodyClassName,
@@ -18,6 +19,7 @@ import {
 } from '../lib/planningPageLayout'
 import { usePlanningPage } from '../model/usePlanningPage'
 
+import { PlanningEventSheet } from './PlanningEventSheet'
 import {
   PlanningPageHeader,
   PlanningPageToolbarSlot,
@@ -39,6 +41,38 @@ export function PlanningPage() {
     useState<PlannedExpense | null>(null)
   const [editingEvent, setEditingEvent] = useState<PlannedEvent | null>(null)
   const [deletingEvent, setDeletingEvent] = useState<PlannedEvent | null>(null)
+
+  const [selection, setSelection] = useState<{
+    eventId: string
+    plan?: PlannedExpense
+  } | null>(null)
+  const openEvent = useCallback(
+    (event: PlannedEvent, plan?: PlannedExpense) => {
+      setSelection({ eventId: event.id, plan })
+    },
+    [],
+  )
+  const selectedEvent = page.events.find(
+    (event) => event.id === selection?.eventId,
+  )
+
+  const update = page.eventDetailsUpdate
+  const saveError = update.isError ? (
+    <div
+      role="alert"
+      className="flex items-center gap-3 rounded-lg border border-destructive/30 bg-background px-4 py-2 text-sm text-destructive shadow-md"
+    >
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        {update.variables.payload.title
+          ? `Не удалось сохранить название «${update.variables.payload.title}».`
+          : 'Не удалось сохранить оформление события.'}{' '}
+        {getErrorMessage(update.error, '')}
+      </span>
+      <Button type="button" size="sm" variant="ghost" onClick={update.reset}>
+        Скрыть
+      </Button>
+    </div>
+  ) : null
 
   return (
     <PageSection
@@ -66,12 +100,28 @@ export function PlanningPage() {
               page={page}
               onEditPlanned={setEditingPlanned}
               onFinishPlanned={setFinishingPlanned}
+              onOpenEvent={openEvent}
               onEditEvent={setEditingEvent}
               onDeleteEvent={setDeletingEvent}
             />
           </div>
         </PlanningPageMonthTransition>
       </div>
+
+      {selectedEvent ? (
+        <PlanningEventSheet
+          page={page}
+          event={selectedEvent}
+          saveError={saveError}
+          initialPlan={selection?.plan}
+          onClose={() => setSelection(null)}
+          onDeleteEvent={setDeletingEvent}
+        />
+      ) : saveError ? (
+        <div className="fixed inset-x-4 bottom-6 z-50 mx-auto max-w-lg">
+          {saveError}
+        </div>
+      ) : null}
 
       <EditPlannedExpenseDialog
         open={editingPlanned != null}

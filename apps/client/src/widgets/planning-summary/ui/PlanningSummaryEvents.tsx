@@ -2,6 +2,7 @@ import { Eye, EyeOff, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 
 import { formatPlanningPeriodLabel } from '@/entities/budget'
 import type { PlannedEvent } from '@/entities/planned-event/model/types'
+import type { PlannedExpense } from '@/entities/planned-expense/model/types'
 import { PlannedExpenseIconAvatar } from '@/entities/planned-expense/ui/PlannedExpenseIconAvatar'
 import { formatDateRangeLabelWithoutYear } from '@/shared/lib/date'
 import { formatMoneyWithRub } from '@/shared/lib/format'
@@ -23,6 +24,7 @@ import {
 
 type PlanningSummaryEventsProps = {
   events: readonly PlanningSummaryEvent[]
+  onOpenEvent: (event: PlannedEvent, plan?: PlannedExpense) => void
   onEditEvent: (event: PlannedEvent) => void
   onDeleteEvent: (event: PlannedEvent) => void
   onToggleForecast: (event: PlannedEvent) => void
@@ -39,6 +41,7 @@ function formatPlanMonth(periodMonth: string): string {
 
 export function PlanningSummaryEvents({
   events,
+  onOpenEvent,
   onEditEvent,
   onDeleteEvent,
   onToggleForecast,
@@ -84,8 +87,14 @@ export function PlanningSummaryEvents({
           <li
             key={event.id}
             data-excluded={event.include_in_forecast === false}
-            className="group/event flex min-w-0 flex-col gap-2 rounded-xl border border-zinc-200 p-3.5 data-[excluded=true]:bg-zinc-50"
+            className="group/event relative flex min-w-0 flex-col gap-2 rounded-xl border border-zinc-200 p-3.5 transition-colors hover:border-zinc-400 data-[excluded=true]:bg-zinc-50"
           >
+            <button
+              type="button"
+              className="absolute inset-0 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`Открыть событие «${event.title}»`}
+              onClick={() => onOpenEvent(event)}
+            />
             <div className="flex items-start gap-3">
               <PlannedExpenseIconAvatar
                 iconName={event.icon_name}
@@ -109,13 +118,14 @@ export function PlanningSummaryEvents({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
+                    className="relative"
                     aria-label={`Действия с событием «${event.title}»`}
                     isLoading={pendingForecastEventId === event.id}
                   >
                     <MoreVertical />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuItem
                     disabled={pendingForecastEventId !== undefined}
                     onSelect={() => onToggleForecast(event)}
@@ -157,13 +167,19 @@ export function PlanningSummaryEvents({
             )}
             <ul className="space-y-0.5 text-xs text-zinc-600 group-data-[excluded=true]/event:text-zinc-500">
               {plans.map((plan) => (
-                <li key={plan.id} className="flex justify-between gap-3">
-                  <span className="min-w-0 truncate">
-                    {formatPlanMonth(plan.period_month)} · {plan.title}
-                  </span>
-                  <span className="tabular-nums">
-                    {formatCompactAmount(plan.amount)}
-                  </span>
+                <li key={plan.id}>
+                  <button
+                    type="button"
+                    className="relative -mx-1 flex w-[calc(100%+0.5rem)] cursor-pointer justify-between gap-3 rounded px-1 py-1 text-left hover:bg-zinc-100 hover:text-zinc-900"
+                    onClick={() => onOpenEvent(event, plan)}
+                  >
+                    <span className="min-w-0 truncate">
+                      {formatPlanMonth(plan.period_month)} · {plan.title}
+                    </span>
+                    <span className="tabular-nums">
+                      {formatCompactAmount(plan.amount)}
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>

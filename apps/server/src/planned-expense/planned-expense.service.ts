@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -10,6 +11,7 @@ import { monthValueFromDate, parsePeriodMonthKey } from '@coffer/shared';
 import { BudgetMonthService } from '../budget/budget-month.service';
 import { BudgetProjectorService } from '../budget/budget-projector.service';
 import { awaitBudgetProjection } from '../lib/budget-projection';
+import { Prisma } from '../generated/prisma/client';
 import { indexRelatedByIds } from '../lib/attach-relation';
 import { toMoneyNumber } from '../lib/money';
 import { withTransientDbRetry } from '../prisma/db-retry';
@@ -29,6 +31,16 @@ import {
 type PlannedExpenseRow = Awaited<
   ReturnType<PrismaService['plannedExpense']['findMany']>
 >[number];
+
+function handlePlanConflict(error: unknown): never {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2025'
+  ) {
+    throw new ConflictException('План изменился. Обновите список планов.');
+  }
+  throw error;
+}
 
 @Injectable()
 export class PlannedExpenseService {
@@ -296,6 +308,18 @@ export class PlannedExpenseService {
 
   async update(id: string, userId: string, dto: UpdatePlannedExpenseDto) {
     const before = await this.findOwned(id, userId);
+    // Старая форма может отправить сумму и дату без поля status уже после проведения.
+    if (
+      before.status === 'COMPLETED' &&
+      ((dto.status !== undefined && dto.status !== 'COMPLETED') ||
+        dto.amount !== undefined ||
+        dto.reserved_amount !== undefined ||
+        dto.category_id !== undefined ||
+        dto.planned_date !== undefined ||
+        dto.planned_date_end !== undefined)
+    ) {
+      throw new ConflictException('Сначала отмените проведение расхода.');
+    }
 
     if (dto.category_id !== undefined) {
       await this.assertCategoryExists(dto.category_id ?? undefined);
@@ -377,28 +401,30 @@ export class PlannedExpenseService {
         )
       : {};
 
-    await this.prisma.plannedExpense.update({
-      where: { id },
-      data: {
-        title: dto.title?.trim(),
-        description:
-          dto.description === undefined
-            ? undefined
-            : dto.description?.trim() || null,
-        icon_name: dto.icon_name?.trim(),
-        icon_color: dto.icon_color?.trim(),
-        amount: dto.amount,
-        reserved_amount: reservedAmount,
-        planned_date: plannedDateChanged ? plannedDate : undefined,
-        planned_date_end: plannedDateEndChanged ? plannedDateEnd : undefined,
-        status: dto.status,
-        category_id:
-          dto.category_id === undefined ? undefined : dto.category_id,
-        ...savingsSplit,
-        event_id: dto.event_id === undefined ? undefined : dto.event_id,
-        budget_month_id: periodChanged ? budgetMonthId : undefined,
-      },
-    });
+    await this.prisma.plannedExpense
+      .update({
+        where: { id, status: before.status, updated_at: before.updated_at },
+        data: {
+          title: dto.title?.trim(),
+          description:
+            dto.description === undefined
+              ? undefined
+              : dto.description?.trim() || null,
+          icon_name: dto.icon_name?.trim(),
+          icon_color: dto.icon_color?.trim(),
+          amount: dto.amount,
+          reserved_amount: reservedAmount,
+          planned_date: plannedDateChanged ? plannedDate : undefined,
+          planned_date_end: plannedDateEndChanged ? plannedDateEnd : undefined,
+          status: dto.status,
+          category_id:
+            dto.category_id === undefined ? undefined : dto.category_id,
+          ...savingsSplit,
+          event_id: dto.event_id === undefined ? undefined : dto.event_id,
+          budget_month_id: periodChanged ? budgetMonthId : undefined,
+        },
+      })
+      .catch(handlePlanConflict);
 
     return this.findWithRelations(id, userId);
   }
@@ -468,19 +494,16 @@ export class PlannedExpenseService {
 
     const description = this.resolveFinishDescription(dto, plan);
 
-    // Доля из накоплений переводится в конверт расхода до самого расхода:
-    // нехватка в накоплениях отклоняет проведение, ничего не создав, а сбой
-    // следующих шагов откатывает перевод (интерактивных транзакций нет).
     const savingsPart = Math.min(
       toMoneyNumber(plan.savings_amount.toString()),
       dto.amount,
     );
     // Расход прямо в конверт накоплений и так списывается с него — перевод не нужен.
-    const transfer =
+    const transferData =
       plan.savings_category_id &&
       plan.savings_category_id !== categoryId &&
       savingsPart > 0
-        ? await this.transferService.create(userId, {
+        ? await this.transferService.prepareCreate(userId, {
             from_category_id: plan.savings_category_id,
             to_category_id: categoryId,
             amount: savingsPart,
@@ -488,63 +511,64 @@ export class PlannedExpenseService {
           })
         : null;
 
-    let expense:
-      | Awaited<ReturnType<PrismaService['expense']['create']>>
-      | undefined;
-    let plannedExpense: Awaited<
-      ReturnType<PrismaService['plannedExpense']['update']>
-    >;
-    try {
-      expense = await this.prisma.expense.create({
-        data: {
-          user_id: userId,
-          category_id: categoryId,
-          amount: dto.amount,
-          description,
-          date: expenseDate,
-        },
-      });
+    // Заранее задаём ключи для пакетной транзакции. Если план уже провели
+    // или изменили, условный update откатит обе вставки до запуска проекций.
+    const expenseId = randomUUID();
+    const transferId = transferData ? randomUUID() : null;
+    const createExpense = this.prisma.expense.create({
+      data: {
+        id: expenseId,
+        user_id: userId,
+        category_id: categoryId,
+        amount: dto.amount,
+        description,
+        date: expenseDate,
+      },
+    });
+    const completePlan = this.prisma.plannedExpense.update({
+      where: {
+        id,
+        user_id: userId,
+        status: plan.status,
+        updated_at: plan.updated_at,
+        AND: { completed_expense_id: null },
+      },
+      data: {
+        status: 'COMPLETED',
+        reserved_amount: 0,
+        amount: dto.amount,
+        savings_amount: savingsPart,
+        category_id: categoryId,
+        completed_expense_id: expenseId,
+        completed_transfer_id: transferId,
+      },
+    });
 
-      plannedExpense = await this.prisma.plannedExpense.update({
-        where: { id },
-        data: {
-          status: 'COMPLETED',
-          reserved_amount: 0,
-          amount: dto.amount,
-          category_id: categoryId,
-          completed_expense_id: expense.id,
-          completed_transfer_id: transfer?.id ?? null,
-        },
-      });
-    } catch (error) {
-      // Проекция по расходу ещё не запускалась — его можно просто удалить.
-      if (expense) {
-        await this.prisma.expense
-          .delete({ where: { id: expense.id } })
-          .catch((rollbackError: unknown) => {
-            this.logger.error(
-              `Failed to roll back expense ${expense?.id} after finish failure`,
-              rollbackError instanceof Error
-                ? rollbackError.stack
-                : String(rollbackError),
-            );
-          });
-      }
-      if (transfer) {
-        await this.transferService
-          .remove(transfer.id, userId)
-          .catch((rollbackError: unknown) => {
-            this.logger.error(
-              `Failed to roll back transfer ${transfer.id} after finish failure`,
-              rollbackError instanceof Error
-                ? rollbackError.stack
-                : String(rollbackError),
-            );
-          });
-      }
-      throw error;
+    const [transfer, expense, plannedExpense] =
+      transferData && transferId
+        ? await this.prisma
+            .$transaction([
+              this.prisma.transfer.create({
+                data: { ...transferData, id: transferId },
+              }),
+              createExpense,
+              completePlan,
+            ])
+            .catch(handlePlanConflict)
+        : ([
+            null,
+            ...(await this.prisma
+              .$transaction([createExpense, completePlan])
+              .catch(handlePlanConflict)),
+          ] as const);
+
+    if (transfer) {
+      await awaitBudgetProjection(
+        this.logger,
+        'planned expense transfer',
+        this.budgetProjector.onTransferCreated(this.prisma, transfer),
+      );
     }
-
     await awaitBudgetProjection(
       this.logger,
       'planned expense finish',

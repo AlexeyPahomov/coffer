@@ -67,6 +67,7 @@ function renderSummary(contentFallback?: ReactNode) {
         value: 12,
         onChange: vi.fn(),
       }),
+      onOpenEvent: vi.fn(),
       onEditEvent: vi.fn(),
       onDeleteEvent: vi.fn(),
       onToggleForecast: vi.fn(),
@@ -103,4 +104,10 @@ it('сохраняет переключатели горизонта при ош
   }
   expect(forecast).not.toContain('Свободный пул')
   expect(summaryHtml).not.toContain('Планы по месяцам')
+})
+
+it('даёт открыть событие и отдельный план даже вне прогноза', () => {
+  const html = renderSummary()
+  expect(html).toContain('aria-label="Открыть событие «Поездка»"')
+  expect(html).toMatch(/<button[^>]*><span[^>]*>янв · Гостиница<\/span>/)
 })

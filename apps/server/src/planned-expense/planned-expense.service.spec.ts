@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BudgetMonthService } from '../budget/budget-month.service';
 import { BudgetProjectorService } from '../budget/budget-projector.service';
+import { Prisma } from '../generated/prisma/client';
 import { PlannedEventService } from '../planned-event/planned-event.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TransferService } from '../transfer/transfer.service';
@@ -13,6 +18,8 @@ describe('PlannedExpenseService — доля из накоплений', () => {
   type AsyncMock = jest.Mock<(...args: unknown[]) => Promise<unknown>>;
   const asyncMock = () => jest.fn<(...args: unknown[]) => Promise<unknown>>();
   let prisma: {
+    $transaction: AsyncMock;
+    transfer: { create: AsyncMock };
     category: { findUnique: AsyncMock; findMany: AsyncMock };
     budgetMonth: { findUnique: AsyncMock; findMany: AsyncMock };
     plannedExpense: {
@@ -24,9 +31,11 @@ describe('PlannedExpenseService — доля из накоплений', () => {
     expense: { create: AsyncMock; delete: AsyncMock; findFirst: AsyncMock };
     plannedEvent: { findFirst: AsyncMock };
   };
-  let transferCreate: AsyncMock;
+  let prepareTransfer: AsyncMock;
   let transferRemove: AsyncMock;
   let onExpenseRemoved: AsyncMock;
+  let onExpenseCreated: AsyncMock;
+  let onTransferCreated: AsyncMock;
 
   const budgetMonth = { id: 'bm-1', year: 2026, month: 7, status: 'OPEN' };
   const categories: Record<string, { id: string; type: string }> = {
@@ -45,6 +54,10 @@ describe('PlannedExpenseService — доля из накоплений', () => {
 
   beforeEach(async () => {
     prisma = {
+      $transaction: asyncMock().mockImplementation((writes) =>
+        Promise.all(writes as Promise<unknown>[]),
+      ),
+      transfer: { create: asyncMock().mockResolvedValue({ id: 'transfer-1' }) },
       category: { findUnique: asyncMock(), findMany: asyncMock() },
       budgetMonth: { findUnique: asyncMock(), findMany: asyncMock() },
       plannedExpense: {
@@ -72,8 +85,10 @@ describe('PlannedExpenseService — доля из накоплений', () => {
     );
     prisma.expense.create.mockResolvedValue({ id: 'expense-1' });
     prisma.plannedExpense.update.mockResolvedValue({ id: 'plan-1' });
-    transferCreate = asyncMock();
-    transferCreate.mockResolvedValue({ id: 'transfer-1' });
+    prepareTransfer = asyncMock();
+    prepareTransfer.mockResolvedValue({ amount: 20_000 });
+    onExpenseCreated = asyncMock();
+    onTransferCreated = asyncMock();
     transferRemove = asyncMock();
     onExpenseRemoved = asyncMock();
 
@@ -88,11 +103,11 @@ describe('PlannedExpenseService — доля из накоплений', () => {
         },
         {
           provide: BudgetProjectorService,
-          useValue: { onExpenseCreated: asyncMock(), onExpenseRemoved },
+          useValue: { onExpenseCreated, onExpenseRemoved, onTransferCreated },
         },
         {
           provide: TransferService,
-          useValue: { create: transferCreate, remove: transferRemove },
+          useValue: { prepareCreate: prepareTransfer, remove: transferRemove },
         },
       ],
     }).compile();
@@ -165,17 +180,34 @@ describe('PlannedExpenseService — доля из накоплений', () => {
       date: '2026-07-12',
     });
 
+    expect(prisma.$transaction).toHaveBeenCalledWith([
+      prisma.transfer.create.mock.results[0].value,
+      prisma.expense.create.mock.results[0].value,
+      prisma.plannedExpense.update.mock.results[0].value,
+    ]);
+    expect(onExpenseCreated).toHaveBeenCalledTimes(1);
+    expect(onTransferCreated).toHaveBeenCalledTimes(1);
     // Доля не больше фактической суммы расхода.
-    expect(transferCreate).toHaveBeenCalledWith('user-1', {
+    expect(prepareTransfer).toHaveBeenCalledWith('user-1', {
       from_category_id: 'savings',
       to_category_id: 'trip',
       amount: 20_000,
       period_month: '2026-07-01',
     });
     expect(prisma.plannedExpense.update).toHaveBeenCalledWith({
-      where: { id: 'plan-1' },
+      where: expect.objectContaining({
+        id: 'plan-1',
+        status: 'RESERVED',
+        AND: { completed_expense_id: null },
+      }) as unknown,
       data: expect.objectContaining({
-        completed_transfer_id: 'transfer-1',
+        savings_amount: 20_000,
+        completed_expense_id: (
+          prisma.expense.create.mock.calls[0][0] as { data: { id: string } }
+        ).data.id,
+        completed_transfer_id: (
+          prisma.transfer.create.mock.calls[0][0] as { data: { id: string } }
+        ).data.id,
       }) as unknown,
     });
   });
@@ -235,7 +267,7 @@ describe('PlannedExpenseService — доля из накоплений', () => {
     });
   });
 
-  it('сбой создания расхода откатывает перевод из накоплений', async () => {
+  it('при сбое создания расхода проекции транзакции не применяются', async () => {
     prisma.plannedExpense.findFirst.mockResolvedValue({
       ...completedPlan,
       status: 'RESERVED',
@@ -252,13 +284,18 @@ describe('PlannedExpenseService — доля из накоплений', () => {
         date: '2026-07-12',
       }),
     ).rejects.toThrow('pooler timeout');
-    expect(transferRemove).toHaveBeenCalledWith('transfer-1', 'user-1');
+    expect(onTransferCreated).not.toHaveBeenCalled();
+    expect(onExpenseCreated).not.toHaveBeenCalled();
+    expect(transferRemove).not.toHaveBeenCalled();
   });
 
   it('смена статуса не проверяет разбивку с удалённым конвертом накоплений', async () => {
+    const updatedAt = new Date('2026-07-10T12:00:00Z');
     prisma.plannedExpense.findFirst.mockResolvedValue({
       ...completedPlan,
       status: 'PLANNED',
+      amount: '10000',
+      updated_at: updatedAt,
       savings_category_id: null,
       planned_date: new Date('2026-07-10'),
       planned_date_end: null,
@@ -267,8 +304,11 @@ describe('PlannedExpenseService — доля из накоплений', () => {
     await service.update('plan-1', 'user-1', { status: 'RESERVED' });
 
     expect(prisma.plannedExpense.update).toHaveBeenCalledWith({
-      where: { id: 'plan-1' },
-      data: expect.objectContaining({ status: 'RESERVED' }) as unknown,
+      where: { id: 'plan-1', status: 'PLANNED', updated_at: updatedAt },
+      data: expect.objectContaining({
+        status: 'RESERVED',
+        reserved_amount: 10000,
+      }) as unknown,
     });
   });
 
@@ -280,23 +320,66 @@ describe('PlannedExpenseService — доля из накоплений', () => {
     description: null,
   };
 
-  it('сбой обновления плана удаляет и созданный расход, и перевод', async () => {
+  it('при гонке двух проведений применяет проекции только выигравшей транзакции', async () => {
     prisma.plannedExpense.findFirst.mockResolvedValue(reservedPlan);
-    prisma.plannedExpense.update.mockRejectedValue(new Error('pooler timeout'));
-    prisma.expense.delete.mockResolvedValue({ id: 'expense-1' });
-    transferRemove.mockResolvedValue({ id: 'transfer-1' });
-
-    await expect(
+    prisma.plannedExpense.update
+      .mockResolvedValueOnce({ id: 'plan-1' })
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('Record not found', {
+          code: 'P2025',
+          clientVersion: 'test',
+        }),
+      );
+    const finish = () =>
       service.finish('plan-1', 'user-1', {
         amount: 100_000,
         date: '2026-07-12',
-      }),
-    ).rejects.toThrow('pooler timeout');
-    expect(prisma.expense.delete).toHaveBeenCalledWith({
-      where: { id: 'expense-1' },
+      });
+
+    const results = await Promise.allSettled([finish(), finish()]);
+    expect(results).toContainEqual({
+      status: 'rejected',
+      reason: expect.any(ConflictException) as unknown,
     });
-    expect(transferRemove).toHaveBeenCalledWith('transfer-1', 'user-1');
+    expect(onExpenseCreated).toHaveBeenCalledTimes(1);
+    expect(onTransferCreated).toHaveBeenCalledTimes(1);
+    expect(transferRemove).not.toHaveBeenCalled();
+    expect(prisma.expense.delete).not.toHaveBeenCalled();
   });
+
+  it('запоздалое снятие резерва не открывает проведённый план повторно', async () => {
+    prisma.plannedExpense.findFirst.mockResolvedValue(completedPlan);
+    await expect(
+      service.update('plan-1', 'user-1', {
+        status: 'PLANNED',
+        reserved_amount: 0,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.plannedExpense.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { amount: 10_000 },
+    { category_id: null },
+    { reserved_amount: 1_000 },
+    { planned_date: '2026-08-03' },
+    { planned_date_end: null },
+  ])(
+    'не применяет правку из старой формы к проведённому плану: %j',
+    async (patch) => {
+      prisma.plannedExpense.findFirst.mockResolvedValue({
+        ...completedPlan,
+        amount: '8000',
+        savings_category_id: null,
+        savings_amount: '0',
+        completed_expense_id: 'expense-1',
+      });
+      await expect(
+        service.update('plan-1', 'user-1', patch),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.plannedExpense.update).not.toHaveBeenCalled();
+    },
+  );
 
   it('отмена проведения удаляет расход до проекции (каскад читает леджер из БД)', async () => {
     const expense = { id: 'expense-1', category_id: 'trip' };
@@ -324,7 +407,7 @@ describe('PlannedExpenseService — доля из накоплений', () => {
       date: '2026-07-12',
     });
 
-    expect(transferCreate).not.toHaveBeenCalled();
+    expect(prepareTransfer).not.toHaveBeenCalled();
   });
 
   it('у проведённого плана разбивку менять нельзя', async () => {

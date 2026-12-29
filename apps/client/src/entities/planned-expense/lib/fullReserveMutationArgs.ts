@@ -6,12 +6,11 @@ export type PlannedExpenseStatusMutationArgs = {
   reserveAmount?: number
 }
 
-/** Полный резерв плана: RESERVED + reserved_amount = amount. */
+/** Без явной суммы сервер резервирует всю актуальную стоимость плана. */
 export function fullReserveMutationArgs(
   id: string,
-  amount: number,
 ): PlannedExpenseStatusMutationArgs {
-  return { id, status: 'RESERVED', reserveAmount: amount }
+  return { id, status: 'RESERVED' }
 }
 
 /** Снять резерв: PLANNED + reserved_amount = 0. */

@@ -38,6 +38,7 @@ type PlanningPageMonthViewsProps = {
   page: ReturnType<typeof usePlanningPage>
   onEditPlanned: (item: PlannedExpense) => void
   onFinishPlanned: (item: PlannedExpense) => void
+  onOpenEvent: (event: PlannedEvent, plan?: PlannedExpense) => void
   onEditEvent: (event: PlannedEvent) => void
   onDeleteEvent: (event: PlannedEvent) => void
 }
@@ -82,6 +83,7 @@ export function PlanningPageMonthBody({
   page,
   onEditPlanned,
   onFinishPlanned,
+  onOpenEvent,
   onEditEvent,
   onDeleteEvent,
 }: PlanningPageMonthViewsProps) {
@@ -182,6 +184,7 @@ export function PlanningPageMonthBody({
             ? eventsError
             : undefined
       }
+      onOpenEvent={onOpenEvent}
       onEditEvent={onEditEvent}
       onDeleteEvent={onDeleteEvent}
       onToggleForecast={page.setEventForecast}

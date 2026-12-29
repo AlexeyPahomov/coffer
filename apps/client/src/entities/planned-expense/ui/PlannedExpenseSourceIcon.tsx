@@ -68,9 +68,11 @@ export function PlannedExpenseSourceIcon({
   category,
   savingsCategory,
   amount,
-  savingsAmount,
+  savingsAmount: plannedSavings,
 }: PlannedExpenseSourceIconProps) {
   const mainLabel = category?.name ?? FREE_POOL_SOURCE_LABEL;
+  // У ранее проведённых планов доля могла остаться выше фактической суммы.
+  const savingsAmount = Math.min(amount, plannedSavings);
   const fromSavings = savingsCategory != null && savingsAmount > 0;
   const mainAmount = Math.max(0, amount - savingsAmount);
   const showMain = !fromSavings || mainAmount > 0;
