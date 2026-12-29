@@ -211,7 +211,12 @@ export function buildPlanningSummary({
         to: plans.map(planEndDate).sort().at(-1) ?? null,
       }
     })
-    .sort((a, b) => b.total - a.total)
+    .sort((a, b) => {
+      if (a.from === b.from) return 0
+      if (a.from === null) return 1
+      if (b.from === null) return -1
+      return a.from.localeCompare(b.from)
+    })
 
   return {
     months,

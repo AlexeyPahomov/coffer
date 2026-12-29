@@ -162,6 +162,34 @@ describe('buildPlanningSummary', () => {
     })
   })
 
+  it('сортирует события по ближайшему расходу, сохраняя исходный порядок при равных датах', () => {
+    const summary = buildPlanningSummary({
+      outcomeMonths,
+      events: ['empty', 'later', 'first', 'second'].map((id) => ({ ...greece, id })),
+      plannedExpenses: [
+        plan('trip', '2027-03', 80_000, { event_id: 'first' }),
+        plan('hotel', '2027-02', 120_000, { event_id: 'later' }),
+        plan('deposit', '2027-02', 5_000, {
+          event_id: 'first',
+          planned_date: '2027-02-05',
+          status: 'RESERVED',
+        }),
+        plan('tickets', '2027-02', 90_000, {
+          event_id: 'second',
+          planned_date: '2027-02-05',
+        }),
+      ],
+      ...savingsInput,
+    })
+
+    expect(summary.events.map(({ event }) => event.id)).toEqual([
+      'first',
+      'second',
+      'later',
+      'empty',
+    ])
+  })
+
   it('показывает событие без планов в горизонте, чтобы им можно было управлять', () => {
     const summary = buildPlanningSummary({
       outcomeMonths,
